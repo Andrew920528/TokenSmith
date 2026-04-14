@@ -47,6 +47,11 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="enable double prompting for higher quality answers"
     )
+    parser.add_argument(
+        "--chapters",
+        default=None,
+        help="comma-separated chapter numbers to restrict retrieval scope (e.g. 1,3,5); omit for full retrieval"
+    )
 
     return parser.parse_args()
 
@@ -150,7 +155,11 @@ def get_answer(
         ordered, scores = ranker.rank(raw_scores=raw_scores)
         # print(f"Ordered candidate indices after ranking: {ordered[:cfg.top_k]}")
         # print(f"Corresponding scores: {scores[:cfg.top_k]}")
-        topk_idxs = filter_retrieved_chunks(cfg, chunks, ordered)
+        topk_idxs = filter_retrieved_chunks(
+            cfg, chunks, ordered,
+            meta=artifacts.get("meta"),
+            allowed_chapters=cfg.allowed_chapters,
+        )
         ranked_chunks = [chunks[i] for i in topk_idxs]
         # print(f"Top-{cfg.top_k} chunk indices after filtering: {topk_idxs}")
         # print("Len Ranked chunks:", len(ranked_chunks))
@@ -297,6 +306,10 @@ def run_chat_session(args: argparse.Namespace, cfg: RAGConfig):
     except Exception as e:
         print(f"ERROR: {e}. Run 'index' mode first.")
         sys.exit(1)
+
+    if args.chapters:
+        cfg.allowed_chapters = {int(c.strip()) for c in args.chapters.split(",")}
+        print(f"Scoped retrieval active: chapters {sorted(cfg.allowed_chapters)}. Omit --chapters to lift the restriction.")
 
     chat_history = []
     additional_log_info = {}

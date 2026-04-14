@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass, field
-from typing import Dict
+from typing import Dict, Optional, Set
 
 import yaml
 import pathlib
@@ -56,6 +56,9 @@ class RAGConfig:
 
     # user feedback modeling
     enable_topic_extraction: bool = False
+
+    # scoped retrieval
+    allowed_chapters: Optional[Set[int]] = None  # None = no restriction
 
     # ---------- factory + validation ----------
     @classmethod

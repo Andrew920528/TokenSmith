@@ -11,7 +11,7 @@ import pathlib
 import os
 import pickle
 from abc import ABC, abstractmethod
-from typing import List, Tuple, Optional, Dict, Any
+from typing import List, Tuple, Optional, Dict, Any, Set
 import nltk
 from nltk.stem import WordNetLemmatizer
 
@@ -73,9 +73,31 @@ def get_page_numbers(chunk_indices: list[int], metadata: list[dict]) -> dict[int
 
 # -------------------------- Filtering logic -----------------------------
 
-def filter_retrieved_chunks(cfg: RAGConfig, chunks, ordered):
-    topk_idxs = ordered[:cfg.top_k]
-    return topk_idxs
+def filter_retrieved_chunks(
+    cfg: RAGConfig,
+    chunks: List[str],
+    ordered: List[int],
+    meta: Optional[List[Dict]] = None,
+    allowed_chapters: Optional[Set[int]] = None,
+) -> List[int]:
+    """
+    Return up to cfg.top_k chunk indices from the ranked list.
+
+    If allowed_chapters is provided (and non-empty), only chunks whose
+    metadata chapter is in that set are kept.  Chunks whose chapter
+    cannot be determined (missing meta entry) are passed through.
+    """
+    if not allowed_chapters or meta is None:
+        return ordered[:cfg.top_k]
+
+    result: List[int] = []
+    for idx in ordered:
+        if len(result) >= cfg.top_k:
+            break
+        chapter = meta[idx].get("chapter") if 0 <= idx < len(meta) else None
+        if chapter is None or chapter in allowed_chapters:
+            result.append(idx)
+    return result
 
 # -------------------------- Retrieval core ------------------------------
 
