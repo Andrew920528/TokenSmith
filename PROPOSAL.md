@@ -9,16 +9,12 @@ The current methodology involves the following steps:
 (3) Implement a post-filter to the retrieved chunk based on user’s choice of scope
 (4) Run the generative model based on the filtered chunks
 
----
-
 ## Changes
 
 1. `src/index_builder.py` - When indexing, added `chapter: chapter_num` to the metadata dict. `chapter_num` was already computed but was not originally included in the metadata dictionary.
 2. `src/config.py`, `src/retriever.py` - Retriever now takes in `allowed_chapters` argument. Default is `None`, which means no chapter restrictions. The `filter_retriever_chunks` function is updated to do a post-filter on the retrieved chunks
 3. `src/main.py`- added a `--chapters` argument. The user can input chapter as a list of comma separated integers `e.g. 1,3,4` to specify the scope of retrieval. If not provided, there is no scope restriction.
 4. `tests/test_scoped_retrieval` - Unit tests to validate the correctness of implementation
-
----
 
 ## Setup
 
@@ -54,3 +50,8 @@ Some concurrency protocols include:
    multiversion concurrency control and 2PL's benefits.
  ...
 ```
+
+## Next Steps
+
+1. Latency benchmark: compare retrieval time with and without --chapters to quantify post-filter overhead
+2. Support mid-session scope changes (e.g. scope 1,3 as an in-chat command) without restarting
