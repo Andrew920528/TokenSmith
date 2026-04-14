@@ -125,6 +125,18 @@ def pytest_addoption(parser):
         action="store_true",
         help="List available metrics and exit"
     )
+    group.addoption(
+        "--verbose-scoped-retrieval",
+        action="store_true",
+        default=False,
+        help="Print verbose output (e.g. metadata table) during scoped-retrieval tests"
+    )
+
+
+@pytest.fixture(scope="session")
+def verbose_scoped_retrieval(pytestconfig) -> bool:
+    """True when --verbose-scoped-retrieval is passed on the CLI."""
+    return pytestconfig.getoption("--verbose-scoped-retrieval")
 
 
 @pytest.fixture(scope="session")

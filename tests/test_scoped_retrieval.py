@@ -11,8 +11,15 @@ Unit tests for the scoped-retrieval feature:
 import pathlib
 import pickle
 import argparse
+import warnings
 
 import pytest
+
+# Suppress SWIG/FAISS DeprecationWarnings at import time — these come from
+# faiss-cpu's C++ bindings (SwigPyPacked, SwigPyObject, swigvarlink) and
+# are not actionable. Must be set before the import that loads faiss.
+warnings.filterwarnings("ignore", message=".*SwigPy.*", category=DeprecationWarning)
+warnings.filterwarnings("ignore", message=".*swigvarlink.*", category=DeprecationWarning)
 
 from src.config import RAGConfig
 from src.retriever import filter_retrieved_chunks
@@ -44,7 +51,7 @@ META_PATH = pathlib.Path("index/sections/textbook_index_meta.pkl")
     not META_PATH.exists(),
     reason="Index artifacts not present — run 'python -m src.main index' first",
 )
-def test_meta_has_chapter_field():
+def test_meta_has_chapter_field(verbose_scoped_retrieval):
     """Every chunk metadata entry must carry a non-negative integer 'chapter'."""
     with open(META_PATH, "rb") as f:
         meta = pickle.load(f)
@@ -59,13 +66,28 @@ def test_meta_has_chapter_field():
             f"Entry {i} 'chapter' is negative: {entry['chapter']}"
         )
 
+    if verbose_scoped_retrieval:
+        from collections import Counter
+        chapter_counts = Counter(entry["chapter"] for entry in meta)
+        print(f"\n{'Chapter':>10}  {'Chunks':>8}")
+        print("-" * 22)
+        for ch in sorted(chapter_counts):
+            print(f"{ch:>10}  {chapter_counts[ch]:>8}")
+        print("-" * 22)
+        print(f"{'Total':>10}  {len(meta):>8}")
+
+        print("\nSample metadata entry (index 0):")
+        for key, val in meta[0].items():
+            print(f"  {key}: {val}")
+
 
 # ---------------------------------------------------------------------------
 # Test 2: filter_retrieved_chunks returns only allowed chapters
 # ---------------------------------------------------------------------------
 
-def test_chapter_filter_correctness():
+def test_chapter_filter_correctness(verbose_scoped_retrieval):
     """Only chunks from allowed_chapters should be returned."""
+    allowed_chapters = {2}
     # chunks 0, 2, 4 → chapter 1;  chunks 1, 3 → chapter 2
     meta = [
         {"chapter": 1},
@@ -79,11 +101,20 @@ def test_chapter_filter_correctness():
 
     cfg = _make_cfg(top_k=2)
     result = filter_retrieved_chunks(
-        cfg, chunks, ordered, meta=meta, allowed_chapters={2}
+        cfg, chunks, ordered, meta=meta, allowed_chapters=allowed_chapters
     )
 
     assert result == [1, 3], f"Expected [1, 3], got {result}"
     assert all(meta[i]["chapter"] == 2 for i in result)
+
+    if verbose_scoped_retrieval:
+        kept = set(result)
+        print(f"\nAllowed chapters: {allowed_chapters}")
+        print(f"\n{'':>4}  {'idx':>5}  {'chunk':>6}  {'chapter':>8}  {'status'}")
+        print("-" * 38)
+        for i in ordered:
+            status = "kept" if i in kept else "dropped"
+            print(f"{'':>4}  {i:>5}  {chunks[i]:>6}  {meta[i]['chapter']:>8}  {status}")
 
 
 # ---------------------------------------------------------------------------
