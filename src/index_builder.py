@@ -146,7 +146,8 @@ def build_index(
                 "section_path": full_section_path,
                 "text_preview": clean_chunk[:100],
                 "page_numbers": sorted(list(chunk_pages)),
-                "chunk_id": total_chunks + sub_chunk_id
+                "chunk_id": total_chunks + sub_chunk_id,
+                "chapter": chapter_num,
             }
 
             # Prepare chunk with prefix
