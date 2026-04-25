@@ -37,9 +37,9 @@ The current methodology involves the following steps:
 3. Manually interact with the chatbot with
    `python -m src.main chat --chapters_retrieved 1,3 # restrict to chapters 1 and 3`
 4. To change scope mid-session, type a scope command at the prompt:
-   `scope 18` — restrict to chapter 18
-   `scope off` — lift all restrictions
-   `scope?` — print current scope
+   `scope 18` or `/scope 18` — restrict to chapter 18
+   `scope off` or `/scope off` — lift all restrictions
+   `scope?` or `/scope?` — print current scope
 
 ---
 
