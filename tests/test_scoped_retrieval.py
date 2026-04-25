@@ -23,6 +23,7 @@ warnings.filterwarnings("ignore", message=".*swigvarlink.*", category=Deprecatio
 
 from src.config import RAGConfig
 from src.retriever import filter_retrieved_chunks
+from src.main import parse_scope_command
 
 
 # ---------------------------------------------------------------------------
@@ -164,3 +165,47 @@ def test_partial_match_fallback():
 
     assert result == [1, 3], f"Expected [1, 3], got {result}"
     assert len(result) == 2  # fewer than top_k — no crash
+
+
+# ---------------------------------------------------------------------------
+# Tests 5-9: parse_scope_command mid-session scope changes
+# ---------------------------------------------------------------------------
+
+def test_scope_command_sets_chapters():
+    """'scope 1,3,5' sets allowed_chapters and returns True."""
+    cfg = _make_cfg()
+    assert parse_scope_command("scope 1,3,5", cfg) is True
+    assert cfg.allowed_chapters == {1, 3, 5}
+
+
+def test_scope_command_off_clears_chapters():
+    """'scope off' sets allowed_chapters to None and returns True."""
+    cfg = _make_cfg()
+    cfg.allowed_chapters = {18}
+    assert parse_scope_command("scope off", cfg) is True
+    assert cfg.allowed_chapters is None
+
+
+def test_scope_command_query_returns_current(capsys):
+    """'scope?' prints current scope and returns True without changing it."""
+    cfg = _make_cfg()
+    cfg.allowed_chapters = {7}
+    assert parse_scope_command("scope?", cfg) is True
+    assert cfg.allowed_chapters == {7}  # unchanged
+    out = capsys.readouterr().out
+    assert "7" in out
+
+
+def test_scope_command_slash_prefix():
+    """Leading '/' is accepted: '/scope 18' works like 'scope 18'."""
+    cfg = _make_cfg()
+    assert parse_scope_command("/scope 18", cfg) is True
+    assert cfg.allowed_chapters == {18}
+
+
+def test_scope_command_normal_query_ignored():
+    """A normal question is not treated as a scope command."""
+    cfg = _make_cfg()
+    cfg.allowed_chapters = {5}
+    assert parse_scope_command("What is two-phase locking?", cfg) is False
+    assert cfg.allowed_chapters == {5}  # unchanged

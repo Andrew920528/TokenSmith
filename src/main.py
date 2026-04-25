@@ -59,7 +59,7 @@ def parse_args() -> argparse.Namespace:
         help="enable double prompting for higher quality answers"
     )
     parser.add_argument(
-        "--chapters",
+        "--chapters_retrieved",
         default=None,
         help="comma-separated chapter numbers to restrict retrieval scope (e.g. 1,3,5); omit for full retrieval"
     )
@@ -368,6 +368,47 @@ def render_final_answer(console, ans):
         "\n[bold cyan]===================== END OF ANSWER ====================[/bold cyan]\n"
     )
 
+def parse_scope_command(q: str, cfg: RAGConfig) -> bool:
+    """
+    Checks if q is a scope command. If so, mutates cfg.allowed_chapters and returns True.
+    Returns False if q is a normal query and should proceed to retrieval.
+
+    Supported forms (with or without leading '/'):
+        scope 1,3,5  → restrict retrieval to chapters {1, 3, 5}
+        scope off    → clear restriction (full retrieval)
+        scope?       → print current scope, no change
+    """
+    normalized = q.strip().lstrip("/").lower()
+
+    if not normalized.startswith("scope"):
+        return False
+
+    rest = normalized[len("scope"):].strip()
+
+    if rest == "?":
+        if cfg.allowed_chapters:
+            print(f"Current scope: chapters {sorted(cfg.allowed_chapters)}")
+        else:
+            print("No scope restriction active. Retrieving from full textbook.")
+        return True
+
+    if rest == "off":
+        cfg.allowed_chapters = None
+        print("Scope restriction lifted. Retrieving from full textbook.")
+        return True
+
+    if rest:
+        try:
+            cfg.allowed_chapters = {int(c.strip()) for c in rest.split(",")}
+            print(f"Scoped retrieval active: chapters {sorted(cfg.allowed_chapters)}")
+            return True
+        except ValueError:
+            print(f"Invalid scope format '{rest}'. Use: scope 1,3,5  or  scope off")
+            return True
+
+    return False
+
+
 def get_keywords(question: str) -> list:
     """
     Simple keyword extraction from the question.
@@ -401,9 +442,9 @@ def run_chat_session(args: argparse.Namespace, cfg: RAGConfig):
         print(f"ERROR: {e}. Run 'index' mode first.")
         sys.exit(1)
 
-    if args.chapters:
-        cfg.allowed_chapters = {int(c.strip()) for c in args.chapters.split(",")}
-        print(f"Scoped retrieval active: chapters {sorted(cfg.allowed_chapters)}. Omit --chapters to lift the restriction.")
+    if args.chapters_retrieved:
+        cfg.allowed_chapters = {int(c.strip()) for c in args.chapters_retrieved.split(",")}
+        print(f"Scoped retrieval active: chapters {sorted(cfg.allowed_chapters)}. Omit --chapters_retrieved to lift the restriction.")
 
     chat_history = []
     additional_log_info = {}
@@ -418,7 +459,10 @@ def run_chat_session(args: argparse.Namespace, cfg: RAGConfig):
             if q.lower() in {"exit", "quit"}:
                 print("Goodbye!")
                 break
-            
+
+            if parse_scope_command(q, cfg):
+                continue
+
             effective_q = q
             if cfg.enable_history and chat_history:
                 try:
